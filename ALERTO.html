@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <title>ALERTO — Adaptive Driver Monitoring</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html,
+    body {
+      background: var(--bg, #020617);
+      transition: background 200ms ease, color 200ms ease;
+      overflow: hidden;
+      height: 100%;
+      width: 100%;
+    }
+
+    body {
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      color: var(--text-primary, #e2e8f0);
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.005em;
+    }
+
+    /* ── Layout scale ── */
+    /* zoom: 1.25 → logical viewport = 1920/1.25 = 1536px wide, 1080/1.25 = 864px tall */
+    :root {
+      --nav-h: 72px;
+    }
+
+    #root {
+      min-width: 1536px;
+      width: 100%;
+      height: 100%;
+      zoom: 1.25;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Stage = all remaining height below the nav bar, no scrollbar, no centering override */
+    .stage {
+      height: calc(100vh - var(--nav-h));
+      max-height: calc(100vh - var(--nav-h));
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    /* ── Theme tokens ─────────────────────────────────────────────
+     Dark (default) — industrial slate bento.
+     Light — high-contrast professional grays for projector clarity.
+     A monitor surface (.monitor) always stays dark so camera feeds and
+     the Driver HUD remain video-feed-like in both themes. */
+    :root,
+    [data-theme="dark"] {
+      --bg: #020617;
+      --surface-bg: #0f172a;
+      --surface-border: rgba(30, 41, 59, 0.9);
+      --surface-2-bg: #1e293b;
+      --surface-2-border: rgba(51, 65, 85, 0.7);
+      --divider: rgba(30, 41, 59, 0.9);
+      --header-bg: rgba(2, 6, 23, 0.85);
+      --backdrop: rgba(2, 6, 23, 0.7);
+      --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --surface-bg: #ffffff;
+      --surface-border: #cbd5e1;
+      --surface-2-bg: #f1f5f9;
+      --surface-2-border: #cbd5e1;
+      --divider: #e2e8f0;
+      --header-bg: rgba(248, 250, 252, 0.95);
+      --backdrop: rgba(15, 23, 42, 0.5);
+      --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    }
+
+    .surface {
+      background: var(--surface-bg);
+      border: 1px solid var(--surface-border);
+      box-shadow: var(--card-shadow, none);
+    }
+
+    .surface-2 {
+      background: var(--surface-2-bg);
+      border: 1px solid var(--surface-2-border);
+    }
+
+    .surface-soft {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .divider {
+      border-color: var(--divider);
+    }
+
+    .hair {
+      box-shadow: inset 0 0 0 1px var(--surface-border);
+    }
+
+    /* Monitor surfaces — camera feed, Driver HUD stage — stay dark in both themes */
+    .monitor {
+      background: #020617 !important;
+      border: 1px solid #1e293b !important;
+      color: #e2e8f0;
+    }
+
+    /* ── Light-mode overrides for utility classes used throughout the app ── */
+    [data-theme="light"] .bg-slate-950 {
+      background-color: #f8fafc;
+    }
+
+    [data-theme="light"] .bg-slate-900 {
+      background-color: #ffffff;
+    }
+
+    [data-theme="light"] .bg-slate-900\/60 {
+      background-color: rgba(255, 255, 255, 0.6);
+    }
+
+    [data-theme="light"] .bg-slate-900\/70 {
+      background-color: rgba(255, 255, 255, 0.7);
+    }
+
+    [data-theme="light"] .bg-slate-900\/95 {
+      background-color: rgba(248, 250, 252, 0.95);
+    }
+
+    [data-theme="light"] .bg-slate-800 {
+      background-color: #e2e8f0;
+    }
+
+    [data-theme="light"] .bg-slate-800\/70 {
+      background-color: rgba(226, 232, 240, 0.7);
+    }
+
+    [data-theme="light"] .bg-slate-950\/70 {
+      background-color: rgba(15, 23, 42, 0.45);
+    }
+
+    [data-theme="light"] .bg-slate-950\/60 {
+      background-color: rgba(248, 250, 252, 0.6);
+    }
+
+    [data-theme="light"] .bg-slate-950\/30 {
+      background-color: rgba(241, 245, 249, 0.5);
+    }
+
+    [data-theme="light"] .bg-slate-950\/40 {
+      background-color: rgba(241, 245, 249, 0.7);
+    }
+
+    [data-theme="light"] .hover\:bg-slate-900:hover {
+      background-color: #f1f5f9;
+    }
+
+    [data-theme="light"] .hover\:bg-slate-900\/50:hover {
+      background-color: rgba(226, 232, 240, 0.5);
+    }
+
+    [data-theme="light"] .hover\:bg-slate-900\/60:hover {
+      background-color: rgba(226, 232, 240, 0.6);
+    }
+
+    [data-theme="light"] .bg-slate-50 {
+      background-color: #0f172a;
+    }
+
+    [data-theme="light"] .bg-slate-100 {
+      background-color: #0f172a;
+    }
+
+    [data-theme="light"] .hover\:bg-white:hover {
+      background-color: #1e293b;
+    }
+
+    [data-theme="light"] .text-slate-900 {
+      color: #f8fafc;
+    }
+
+    [data-theme="light"] .hover\:bg-slate-800:hover {
+      background-color: #e2e8f0;
+    }
+
+    [data-theme="light"] .hover\:bg-slate-800\/50:hover {
+      background-color: rgba(226, 232, 240, 0.5);
+    }
+
+    [data-theme="light"] .hover\:bg-slate-800\/80:hover {
+      background-color: rgba(226, 232, 240, 0.8);
+    }
+
+    [data-theme="light"] .bg-slate-800\/80 {
+      background-color: rgba(226, 232, 240, 0.8);
+    }
+
+    [data-theme="light"] .border-slate-800 {
+      border-color: #cbd5e1;
+    }
+
+    [data-theme="light"] .border-slate-800\/60 {
+      border-color: rgba(203, 213, 225, 0.6);
+    }
+
+    [data-theme="light"] .border-slate-800\/70 {
+      border-color: rgba(203, 213, 225, 0.7);
+    }
+
+    [data-theme="light"] .border-slate-800\/80 {
+      border-color: rgba(203, 213, 225, 0.8);
+    }
+
+    [data-theme="light"] .border-slate-700 {
+      border-color: #94a3b8;
+    }
+
+    /* Text — base grays */
+    [data-theme="light"] .text-slate-50,
+    [data-theme="light"] .text-slate-100 {
+      color: #0f172a;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-slate-200 {
+      color: #1e293b;
+    }
+
+    [data-theme="light"] .text-slate-300 {
+      color: #334155;
+    }
+
+    [data-theme="light"] .text-slate-400 {
+      color: #475569;
+    }
+
+    [data-theme="light"] .text-slate-500 {
+      color: #64748b;
+    }
+
+    [data-theme="light"] .text-slate-600 {
+      color: #94a3b8;
+    }
+
+    [data-theme="light"] .hover\:text-slate-50:hover {
+      color: #0f172a;
+    }
+
+    [data-theme="light"] .hover\:text-slate-100:hover {
+      color: #0f172a;
+    }
+
+    [data-theme="light"] .hover\:text-slate-200:hover {
+      color: #1e293b;
+    }
+
+    [data-theme="light"] .hover\:text-slate-300:hover {
+      color: #334155;
+    }
+
+    /* Accent text — darken for light backgrounds */
+    [data-theme="light"] .text-emerald-200,
+    [data-theme="light"] .text-emerald-300 {
+      color: #059669;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-emerald-400 {
+      color: #10b981;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-amber-200,
+    [data-theme="light"] .text-amber-300 {
+      color: #d97706;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-amber-400 {
+      color: #f59e0b;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-red-300 {
+      color: #dc2626;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-red-400 {
+      color: #ef4444;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-red-500 {
+      color: #ef4444;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-cyan-200,
+    [data-theme="light"] .text-cyan-300 {
+      color: #0891b2;
+      font-weight: 600;
+    }
+
+    [data-theme="light"] .text-cyan-400 {
+      color: #06b6d4;
+      font-weight: 600;
+    }
+
+    /* ── Light-mode: per-section card tints for visual hierarchy ── */
+    /* Drawer grid background */
+    [data-theme="light"] .bg-slate-950\/30 {
+      background-color: #f1f5f9 !important;
+    }
+
+    /* Ocular card — soft emerald tint */
+    [data-theme="light"] .card-ocular {
+      background: linear-gradient(135deg, rgba(209, 250, 229, 0.7) 0%, #ffffff 60%) !important;
+      border-color: rgba(16, 185, 129, 0.3) !important;
+      border-left: 3px solid #10b981 !important;
+    }
+
+    /* Oral card — soft amber tint */
+    [data-theme="light"] .card-oral {
+      background: linear-gradient(135deg, rgba(254, 243, 199, 0.7) 0%, #ffffff 60%) !important;
+      border-color: rgba(245, 158, 11, 0.3) !important;
+      border-left: 3px solid #f59e0b !important;
+    }
+
+    /* Spatial card — soft violet tint */
+    [data-theme="light"] .card-spatial {
+      background: linear-gradient(135deg, rgba(221, 214, 254, 0.6) 0%, #ffffff 60%) !important;
+      border-color: rgba(139, 92, 246, 0.3) !important;
+      border-left: 3px solid #8b5cf6 !important;
+    }
+
+    /* TrendCard (performance) — cool blue-slate */
+    [data-theme="light"] .card-perf {
+      background: linear-gradient(135deg, rgba(224, 242, 254, 0.7) 0%, #ffffff 60%) !important;
+      border-color: rgba(14, 165, 233, 0.3) !important;
+      border-left: 3px solid #0ea5e9 !important;
+    }
+
+    /* Event log */
+    [data-theme="light"] .card-log {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      border-top: 3px solid #6366f1 !important;
+    }
+
+    .monitor .text-slate-50,
+    .monitor .text-slate-100 {
+      color: #f8fafc !important;
+    }
+
+    .monitor .text-slate-200 {
+      color: #e2e8f0 !important;
+    }
+
+    .monitor .text-slate-300 {
+      color: #cbd5e1 !important;
+    }
+
+    .monitor .text-slate-400 {
+      color: #94a3b8 !important;
+    }
+
+    .monitor .text-slate-500 {
+      color: #64748b !important;
+    }
+
+    .monitor .text-slate-600 {
+      color: #475569 !important;
+    }
+
+    .font-mono,
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hairline {
+      box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.10);
+    }
+
+    /* Soft glow used for the live state pill */
+    .glow-emerald {
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25), 0 8px 24px -8px rgba(52, 211, 153, 0.35);
+    }
+
+    .glow-amber {
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.25), 0 8px 24px -8px rgba(251, 191, 36, 0.45);
+    }
+
+    .glow-red {
+      box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.30), 0 8px 28px -8px rgba(248, 113, 113, 0.55);
+    }
+
+    @keyframes pulseRing {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 0.45;
+      }
+
+      50% {
+        transform: scale(1.06);
+        opacity: 0.15;
+      }
+    }
+
+    .pulse-ring {
+      animation: pulseRing 1.6s ease-in-out infinite;
+    }
+
+    .blink {
+      animation: blink 1.05s steps(2, end) infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0.25;
+      }
+    }
+
+    @keyframes breathe {
+
+      0%,
+      100% {
+        opacity: 0.65;
+        transform: translateX(-50%) scale(0.96);
+      }
+
+      50% {
+        opacity: 1;
+        transform: translateX(-50%) scale(1.04);
+      }
+    }
+
+    .breathe-slow {
+      animation: breathe 5s ease-in-out infinite;
+    }
+
+    .breathe-med {
+      animation: breathe 2.6s ease-in-out infinite;
+    }
+
+    .breathe-fast {
+      animation: breathe 1.4s ease-in-out infinite;
+    }
+
+    /* Slide-in drawer — base state is visible; animate only when motion is allowed */
+    @keyframes slideIn {
+      from {
+        transform: translateX(100%);
+      }
+
+      to {
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    .drawer-enter {
+      transform: translateX(0);
+    }
+
+    .backdrop-enter {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .drawer-enter {
+        animation: slideIn 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      .backdrop-enter {
+        animation: fadeIn 200ms ease-out;
+      }
+    }
+
+    .no-bar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .no-bar::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 3px;
+    }
+
+    /* Cross-theme halo backgrounds for driver view (used via class names) */
+    .halo-alert {
+      background: radial-gradient(50% 50% at 50% 50%, rgba(52,211,153,0.18) 0%, transparent 70%);
+    }
+
+    .halo-drowsy {
+      background: radial-gradient(50% 50% at 50% 50%, rgba(251,191,36,0.32) 0%, transparent 70%);
+    }
+
+    .halo-distracted {
+      background: radial-gradient(50% 50% at 50% 50%, rgba(248,113,113,0.42) 0%, transparent 70%);
+    }
+    
+    /* Subtle vignette used in calibration view */
+    .vignette {
+      background: radial-gradient(60% 60% at 50% 50%, transparent 60%, rgba(10,11,15,0.55));
+    }
+
+    /* Ring transition class to avoid inline transition styles */
+    .ring-transition {
+      transition: stroke 300ms, stroke-dasharray 100ms linear;
+    }
+    .vignette-70 {
+      background: radial-gradient(70% 70% at 50% 50%, transparent 50%, rgba(10,11,15,0.6));
+    }
+    .drawer-backdrop {
+      background: var(--backdrop);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+    .drawer-bg { background: var(--bg); }
+    .tether-line { transition: x2 80ms linear, y2 80ms linear; }
+    .pose-danger { background: radial-gradient(ellipse at 50% 50%, rgba(248,113,113,0.07) 0%, transparent 70%); border: 1px solid rgba(248,113,113,0.25); }
+    .pose-normal { background: radial-gradient(ellipse at 50% 50%, rgba(34,211,238,0.07) 0%, transparent 70%); border: 1px solid rgba(34,211,238,0.15); }
+
+    /* face landmark dots animation */
+    .lm {
+      transform-origin: center;
+      animation: lmpulse 2.6s ease-in-out infinite;
+    }
+
+    @keyframes lmpulse {
+
+      0%,
+      100% {
+        opacity: 0.45;
+      }
+
+      50% {
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+
+<body class="min-h-screen">
+  <script>
+    // Bootstrap theme before React mounts to avoid flash-of-wrong-theme.
+    try {
+      var t = localStorage.getItem('alerto-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    } catch (e) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+  </script>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"
+    integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L"
+    crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"
+    integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm"
+    crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"
+    integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y"
+    crossorigin="anonymous"></script>
+
+  <script type="text/babel" src="primitives.jsx"></script>
+  <script type="text/babel" src="landing.jsx"></script>
+  <script type="text/babel" src="calibration.jsx"></script>
+  <script type="text/babel" src="driver.jsx"></script>
+  <script type="text/babel" src="system.jsx"></script>
+  <script type="text/babel" src="app.jsx"></script>
+</body>
+
+</html>
